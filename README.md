@@ -6,7 +6,7 @@
   <p>Dibangun dengan Next.js 15 (App Router), Tailwind CSS (Aurora Calm design tokens), @dnd-kit Sortable, Prisma ORM, dan Neon Serverless PostgreSQL.</p>
 
   <p>
-    <a href="https://taskflow-theta-five-71.vercel.app"><strong>🌐 Buka Live Demo (Vercel) »</strong></a>
+    <a href="https://taskflow-beta-pearl.vercel.app"><strong>🌐 Buka Live Demo (Vercel) »</strong></a>
   </p>
 </div>
 
@@ -19,7 +19,7 @@ TaskFlow adalah aplikasi manajemen tugas Kanban enterprise-grade yang menggabung
 Aplikasi ini sudah sepenuhnya **responsif** di seluruh perangkat (Mobile 320px, Tablet, hingga Desktop 4K) dan mendukung **PWA (Progressive Web App)**.
 
 ### 🔗 Live Deployment
-- **Production URL:** [https://taskflow-theta-five-71.vercel.app](https://taskflow-theta-five-71.vercel.app)
+- **Production URL:** [https://taskflow-beta-pearl.vercel.app](https://taskflow-beta-pearl.vercel.app)
 - **Akun Demo Cepat:**
   - **Admin / Workspace Owner:** `demo@taskflow.dev` (Password: `password123`)
   - **Core Member (Sarah):** `sarah@taskflow.dev` (Password: `password123`)
