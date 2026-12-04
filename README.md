@@ -103,29 +103,84 @@ npm install --legacy-peer-deps
 ```
 
 ### 3. Konfigurasi Environment & Database
-Buat file `.env` di root project:
+TaskFlow memakai **PostgreSQL** (lokal, Docker, atau branch Neon). Salin `.env.example` menjadi `.env` lalu isi:
 ```env
-DATABASE_URL="file:./dev.db"
-JWT_SECRET="taskflow-super-secure-secret-key-2026"
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/taskflow"
+DATABASE_URL_UNPOOLED="postgresql://postgres:postgres@localhost:5432/taskflow"
+AUTH_SECRET="ganti-dengan-string-acak-minimal-32-karakter"
 ```
 
-Inisialisasi database SQLite dan seed data demo:
+Contoh menjalankan Postgres lokal dengan Docker:
+```bash
+docker run -d --name taskflow-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=taskflow -p 5432:5432 postgres:16
+```
+
+Inisialisasi database dan seed data demo:
 ```bash
 # Generate Prisma Client
 npx prisma generate
 
-# Jalankan migrasi database
-npx prisma migrate dev --name init
+# Terapkan migrasi yang ada (prisma/migrations)
+npx prisma migrate dev
 
 # Seed data contoh (pengguna demo, board, kolom, kartu, label)
 npx prisma db seed
 ```
+
+> ⚠️ `prisma/seed.ts` menghapus lalu membuat ulang workspace demo (`ws_demo`). Jangan jalankan di production kecuali memang ingin me-reset data demo.
+
+Saat mengubah `prisma/schema.prisma`, buat migrasi baru dengan `npx prisma migrate dev --name <deskripsi_singkat>` dan commit folder migrasinya.
 
 ### 4. Menjalankan Server Pengembangan
 ```bash
 npm run dev
 ```
 Buka browser di **http://localhost:3000**.
+
+---
+
+## 🗄️ Migrasi Database & Deployment (Vercel + Neon)
+
+Folder `prisma/migrations/` berisi satu migrasi baseline PostgreSQL, `0_init`, yang dibuat dari skema saat ini:
+```bash
+npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > prisma/migrations/0_init/migration.sql
+```
+(Migrasi SQLite lama sudah dihapus; itulah penyebab error `P3019` saat `prisma migrate deploy` di Neon.)
+
+### Baseline database production (sekali saja)
+
+Database production di Neon dibuat dengan `prisma db push`, jadi tabelnya sudah ada tetapi tabel `_prisma_migrations` belum ada. Tanpa baseline, `prisma migrate deploy` akan gagal dengan `P3005` (database tidak kosong). Tandai `0_init` sebagai sudah diterapkan **tanpa** menjalankan SQL-nya:
+
+```bash
+# Gunakan URL langsung (unpooled) dari Neon — host TANPA "-pooler".
+# Di Vercel tersedia sebagai DATABASE_URL_UNPOOLED (Project → Settings → Environment Variables).
+DATABASE_URL="<DATABASE_URL_UNPOOLED production>" npx prisma migrate resolve --applied 0_init
+```
+
+Verifikasi:
+```bash
+DATABASE_URL="<DATABASE_URL_UNPOOLED production>" npx prisma migrate status
+# → "Database schema is up to date!"
+
+# Opsional: pastikan skema production identik dengan migrasi (harus "No difference detected.")
+npx prisma migrate diff --from-migrations prisma/migrations --to-url "<DATABASE_URL_UNPOOLED production>" \
+  --shadow-database-url "<URL Postgres kosong, mis. branch Neon sementara atau Postgres lokal>"
+```
+
+Jika Neon Preview Branches dipakai untuk deployment preview, branch yang dibuat dari production sebelum baseline juga perlu di-`resolve` dengan URL unpooled branch tersebut.
+
+### Menjalankan migrasi otomatis saat build Vercel (opsional)
+
+**Hanya setelah** baseline di atas berhasil, `vercel.json` boleh diubah agar migrasi baru diterapkan di setiap deploy:
+```json
+{
+  "framework": "nextjs",
+  "buildCommand": "DATABASE_URL=\"$DATABASE_URL_UNPOOLED\" prisma migrate deploy && prisma generate && next build"
+}
+```
+- `prisma migrate deploy` memakai koneksi langsung (unpooled) karena butuh advisory lock yang tidak didukung lewat PgBouncer; aplikasi tetap memakai `DATABASE_URL` (pooled) saat runtime.
+- Pastikan `DATABASE_URL_UNPOOLED` tersedia untuk environment Production (dan Preview, jika dipakai).
+- **Jangan** menambahkan `prisma/seed.ts` ke build: script itu menghapus dan membuat ulang workspace demo di setiap run.
 
 ---
 
